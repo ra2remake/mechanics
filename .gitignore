@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.local/
+*.log
+*.tsbuildinfo
+*.bak
+.env*
+.DS_Store
+Thumbs.db
+maps/
+assets/
+presentation.json
+resources.json
