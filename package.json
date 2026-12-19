@@ -6,6 +6,15 @@
   "exports": {
     "./*": "./dist/*"
   },
+  "ra2remake": {
+    "bots": [
+      {
+        "id": "showcase",
+        "label": "生产测试",
+        "hint": "持续扩建并补充各类单位，不主动进攻或使用超武"
+      }
+    ]
+  },
   "files": [
     "dist/**/*.js",
     "dist/**/*.d.ts",
