@@ -123,7 +123,7 @@ export function prepare(
   let missing = 0,
     border = 0,
     overlaps = 0
-  for (const { x, y, type, hp, tag, neutral, slot: initialSlot } of structures) {
+  for (const { x, y, type, hp, tag, neutral, slot: initialSlot, ignoreGrant } of structures) {
     const d = table(products, type)
     if (options.noHuts && (table(tables.units, type).tags as string[] | undefined)?.includes('repairhut'))
       continue
@@ -145,7 +145,8 @@ export function prepare(
       overlaps++
       continue
     }
-    const slot = initialSlot ?? (tag === undefined ? undefined : field.grants['tag-' + tag])
+    const slot =
+      initialSlot ?? (ignoreGrant || tag === undefined ? undefined : field.grants['tag-' + tag])
     const owner =
       slot === undefined ? 0 : active.findIndex((_, i) => (options.positions?.[i] ?? i) === slot) + 1
     spawns.push({ x, y, type, owner, health: hp, ...(neutral ? { neutral } : {}) })
@@ -284,7 +285,7 @@ export function prepare(
   }
   let skipped = 0
   const neutralInfantry = new Map<number, number>()
-  for (const { x, y, type, hp, neutral } of field.civilians) {
+  for (const { x, y, type, hp, neutral, slot } of field.civilians) {
     const pos = { x, y },
       t = at(pos),
       movement = table(tables.units, type).movement,
@@ -307,7 +308,9 @@ export function prepare(
       Object.assign(pos, near)
     }
     if (foot) neutralInfantry.set(key(pos), (neutralInfantry.get(key(pos)) ?? 0) + 1)
-    spawns.push({ ...pos, type, owner: 0, health: hp, ...(neutral ? { neutral } : {}) })
+    const owner =
+      slot === undefined ? 0 : active.findIndex((_, i) => (options.positions?.[i] ?? i) === slot) + 1
+    spawns.push({ ...pos, type, owner, health: hp, ...(neutral ? { neutral } : {}) })
     blocked.add(key(pos))
   }
   if (skipped) warnings.push('SKIPPED_CIVILIAN ' + skipped)
@@ -324,6 +327,7 @@ export function prepare(
     ...(options.multiEngineer ? { multiEngineer: true } : {}),
     bridges,
     ...(field.underDeck ? { underDeck: field.underDeck } : {}),
+    ...(field.bridgeScale ? { bridgeScale: field.bridgeScale } : {}),
     tech: Math.min(mode?.tech ?? 10, options.tech ?? 10),
     credits: options.credits ?? 10000,
     ...(options.fogOfWar === false ? { fogOfWar: false } : {}),
@@ -370,6 +374,14 @@ export function prepare(
       }
     }
   }
-  const map: Fields = { tiles, spawns, players, match, eliminate: true, triggers }
+  const map: Fields = {
+    tiles,
+    spawns,
+    players,
+    match,
+    eliminate: true,
+    triggers,
+    ...(field.zones ? { zones: field.zones } : {}),
+  }
   return { map, warnings, variants, cleared, stride: size }
 }

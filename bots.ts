@@ -21,6 +21,7 @@ export class Showcase {
     private readonly seat: BotSeat,
     private readonly b: Briefing,
     readonly cadence = 15,
+    private readonly targets: Record<string, number> = {},
   ) {}
   save(): Json {
     return { last: this.last, tried: [...this.tried], wait: [...this.wait] }
@@ -94,7 +95,7 @@ export class Showcase {
     for (const r of my) counts.set(r.type, (counts.get(r.type) ?? 0) + 1)
     const count = (type: string) =>
       (counts.get(type) ?? 0) + (has(type, 'slave-mine') ? (counts.get(products[type]!.deploy) ?? 0) : 0)
-    const target = (type: string) => Math.min(2, products[type]!.limit || 2)
+    const target = (type: string) => Math.min(this.targets[type] ?? 2, products[type]!.limit || Infinity)
     const short = (type: string) => count(type) < target(type)
     const send = (type: string, payload: Record<string, string | number>) =>
       this.seat.input.submit({ type, payload })
@@ -212,7 +213,7 @@ export class Showcase {
       const weight = (id: string) => {
         if (oilOnly && !operational && has(id, 'engineer')) return -2
         if (has(id, 'miner')) return -1
-        return count(id)
+        return this.targets[id] ? count(id) / this.targets[id]! - 0.5 : count(id)
       }
       const type = choices.sort((a, b) => weight(a) - weight(b) || price(a) - price(b))[0]
       if (type && (operational || !oilOnly || has(type, 'engineer') || h.credits >= price(type)))

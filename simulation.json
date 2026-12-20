@@ -2,12 +2,177 @@
   "id": "ww:mechanics",
   "version": "1.0.0",
   "definitions": {
+    "attributes": {
+      "object.hp": {
+        "label": "生命比例（1 到 256）",
+        "simple": {
+          "control": "number",
+          "min": 1,
+          "max": 256
+        }
+      },
+      "units.hp": {
+        "label": "最大生命值",
+        "simple": {
+          "control": "number",
+          "min": 1,
+          "max": 10000000
+        }
+      },
+      "units.sight": {
+        "label": "视野",
+        "simple": {
+          "control": "number",
+          "min": 0,
+          "max": 256
+        }
+      },
+      "units.speed": {
+        "label": "速度",
+        "simple": {
+          "control": "number",
+          "min": 0,
+          "max": 25600,
+          "groups": [
+            "vehicle",
+            "infantry",
+            "naval",
+            "aircraft"
+          ]
+        }
+      },
+      "units.windup": {
+        "label": "前摇",
+        "simple": {
+          "control": "number",
+          "min": 0,
+          "max": 10000
+        }
+      },
+      "units.armor": {
+        "label": "装甲",
+        "simple": {
+          "control": "text"
+        }
+      },
+      "products.power": {
+        "label": "电力",
+        "simple": {
+          "control": "number",
+          "min": -100000,
+          "max": 100000,
+          "groups": [
+            "structure",
+            "civilian",
+            "defense"
+          ]
+        }
+      },
+      "products.income": {
+        "label": "周期收入",
+        "simple": {
+          "control": "number",
+          "min": 0,
+          "max": 10000000,
+          "groups": [
+            "structure",
+            "civilian",
+            "defense"
+          ]
+        }
+      },
+      "products.repairable": {
+        "label": "允许维修",
+        "simple": {
+          "default": true,
+          "control": "boolean",
+          "groups": [
+            "structure",
+            "civilian",
+            "defense"
+          ]
+        }
+      },
+      "products.capturable": {
+        "label": "可被工程师占领",
+        "simple": {
+          "default": true,
+          "control": "boolean",
+          "groups": [
+            "structure",
+            "civilian",
+            "defense"
+          ]
+        }
+      },
+      "products.sellable": {
+        "label": "允许出售",
+        "simple": {
+          "control": "boolean",
+          "groups": [
+            "structure",
+            "civilian",
+            "defense"
+          ]
+        }
+      },
+      "products.powered": {
+        "label": "需要供电",
+        "simple": {
+          "control": "boolean",
+          "groups": [
+            "structure",
+            "civilian",
+            "defense"
+          ]
+        }
+      },
+      "fields.kind": {
+        "label": "矿物类型",
+        "simple": {
+          "control": "select",
+          "choices": [
+            "ore",
+            "gem"
+          ]
+        }
+      },
+      "fields.amount": {
+        "label": "每格储量",
+        "simple": {
+          "control": "number",
+          "min": 1,
+          "max": 12
+        }
+      },
+      "decorations.frame": {
+        "label": "贴图帧",
+        "simple": {
+          "control": "number",
+          "min": 0,
+          "max": 65535
+        }
+      },
+      "ambience.clip": {
+        "label": "音效 ID",
+        "simple": {
+          "control": "text"
+        }
+      },
+      "units.weapons": {
+        "label": "主武器",
+        "simple": false
+      }
+    },
     "settings": {
       "world": {
         "tickRate": 15,
         "overload": []
       },
       "strategy": {
+        "movementPercent": 130,
+        "productionPercent": 140,
+        "harvestPercent": 169,
         "chronoTrigger": true,
         "chronoDistance": 48,
         "chronoThreshold": 0,
@@ -112,9 +277,13 @@
         "growth": 2200,
         "spread": 2200,
         "nukeDelay": 450,
-        "mineDelay": 310,
+        "mineDelay": 194,
         "loadDelay": 42,
-        "unloadDelay": 25
+        "unloadDelay": 25,
+        "depositUnitsPerLoad": 1,
+        "airdropSpeedPercent": 130,
+        "navalTurnRate": 5,
+        "chronoDelayPercent": 250
       }
     },
     "terrain": {

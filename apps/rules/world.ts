@@ -155,7 +155,7 @@ function applyMap(field: Battlefield, tables: Tables, packs: Pack[], edits: MapR
   const aliases: Record<string, string> = {},
     units: Fields = {},
     products: Fields = {}
-  for (const obj of field.structures) {
+  for (const obj of [...field.structures, ...field.civilians]) {
     const edits = obj.sourceId !== undefined ? instances.get(obj.sourceId) : undefined
     const ref = obj.type,
       base = tables.products![ref],
@@ -182,6 +182,46 @@ function applyMap(field: Battlefield, tables: Tables, packs: Pack[], edits: MapR
   Object.assign(tables.products!, products)
   return { aliases, units, products, match }
 }
+// Program IDs are public strategy names. Controllers are dispatched per
+// enabled package, so normalize colliding row keys without losing their IDs.
+export function controllerLayers(packs: Pack[]) {
+  const known = new Set<string>()
+  return packs.map((pack, index) => {
+    const table = pack.definitions?.controllers
+    if (!table) return pack
+    const rows: Fields = {}
+    for (const [id, value] of Object.entries(table)) {
+      check(record(value), 'INVALID_CONTROLLER')
+      let key = identifier(id)
+      let i = 0
+      while (known.has(key)) key = 'controller:' + index + ':' + ++i
+      known.add(key)
+      rows[key] = key === id ? value : { id, ...value }
+    }
+    return { ...pack, definitions: { ...pack.definitions, controllers: rows } }
+  })
+}
+export function resolveEvents(tables: Tables, overrides: Fields): Fields {
+  // Expand reusable event templates into ordinary, validated engine clauses.
+  // A map may specialize parameters or replace an event by the same key.
+  return Object.fromEntries(
+    Object.entries({ ...tables.events, ...overrides }).map(([id, row]) => {
+      check(record(row), 'INVALID_EVENT ' + id)
+      if (row.template === undefined) {
+        check(Array.isArray(row.actions) && row.actions.every(record), 'INVALID_ACTIONS ' + id)
+        return [id, row]
+      }
+      const base = tables.eventtypes?.[identifier(row.template)]
+      check(record(base) && record(base.on), 'UNKNOWN_EVENT_TYPE ' + row.template)
+      check(row.on === undefined || record(row.on), 'INVALID_EVENT_PARAMETERS ' + id)
+      const when = [base.when ?? [], row.when ?? []]
+      check(when.every(Array.isArray), 'INVALID_CONDITION ' + id)
+      const actions = row.actions ?? base.actions
+      check(Array.isArray(actions) && actions.every(record), 'INVALID_ACTIONS ' + id)
+      return [id, { ...base, ...row, on: { ...base.on, ...row.on }, when: when.flat(), actions }]
+    }),
+  )
+}
 export function buildWorld(
   recipe: Recipe,
   entry: Entry,
@@ -193,14 +233,19 @@ export function buildWorld(
     ...recipe.field,
     variants: new Map(recipe.field.variants),
     structures: recipe.field.structures.map((s) => ({ ...s })),
+    civilians: recipe.field.civilians.map((s) => ({ ...s })),
     warnings: recipe.field.warnings.slice(),
   }
-  const packs = selection
-    ? assemble(selection.list, selection.plan, recipe.layers)
-    : recipe.layers.slice()
-  const data = (!selection && prepared) || compose(packs, true)
+  let packs = selection ? assemble(selection.list, selection.plan, recipe.layers) : recipe.layers.slice()
+  if (field.extension) {
+    check(field.extension.id === 'editor:map' && !field.extension.viewOnly, 'INVALID_MAP_EXTENSION')
+    packs.push(...splitLayers(field.extension))
+  }
+  packs = controllerLayers(packs)
+  const data = (!selection && !field.extension && prepared) || compose(packs, true)
   const tables: Tables = { ...data.tables }
   for (const k of ruleTables) tables[k] = { ...tables[k] }
+  field.triggers = resolveEvents(tables, field.triggers)
   const modes = modeList(tables.modes, data.presentation)
 
   const allowed = supported(entry, modes)
