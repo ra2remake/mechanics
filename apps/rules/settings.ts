@@ -15,9 +15,22 @@ export function battleSettings(q: URLSearchParams) {
     ...(q.get('allyBase') === '0' ? { allyBase: false } : {}),
     ...(q.get('multiEngineer') === '1' ? { multiEngineer: true } : {}),
     ...(q.get('yardStart') === '1' ? { yardStart: true } : {}),
+    ...(q.has('seatIds') ? { seatIds: q.get('seatIds')!.split(',').map(Number) } : {}),
     positions,
     teams,
     crates: q.get('crates') === '1',
+    ...(q.has('computerPlayers')
+      ? {
+          computerPlayers: q
+            .get('computerPlayers')!
+            .split(',')
+            .filter(Boolean)
+            .map((v) => integer(Number(v), 'computer player', 1, 16)),
+        }
+      : {}),
+    ...(q.has('cratePlayers')
+      ? { cratePlayers: integer(Number(q.get('cratePlayers')), 'crate players', 1, 16) }
+      : {}),
     credits: integer(Number(q.get('credits') ?? 10000), 'credits', 0, 1000000),
     tech: integer(Number(q.get('tech') ?? 10), 'tech', 1, 10),
     fogOfWar: q.get('fog') === '1',

@@ -115,7 +115,7 @@ export class Showcase {
         id,
         info.player,
         rows,
-        (blocked ??= occupied(b, rows, [...h.fields, ...b.minerals], new Set(h.breached))),
+        (blocked ??= occupied(b, rows, [...h.fields, ...b.minerals], new Set(h.breached), h.rubble)),
       )
     for (const lane of ['structure', 'defense'] as const) {
       const job = h.queues[lane][0]

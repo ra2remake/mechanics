@@ -1,6 +1,10 @@
+import { lockedSeat, resolveSeats, seatLimit } from '@ra2remake/engine/apps/lobby.js'
+import { powerups } from '@ra2remake/engine/modules/tactics/strategy.js'
+import { travelSpeed } from '@ra2remake/engine/modules/tactics/timing.js'
+import { ballisticSpeed } from '@ra2remake/engine/modules/tactics/trajectory.js'
 import { compose, splitLayers } from '@ra2remake/engine/packages/content/index.js'
 import type { Pack, Patch } from '@ra2remake/engine/packages/content/index.js'
-import { check, record, identifier } from '@ra2remake/engine/packages/contracts/data.js'
+import { check, record, identifier, integer } from '@ra2remake/engine/packages/contracts/data.js'
 import type { Fields } from '@ra2remake/engine/packages/contracts/data.js'
 import { assemble } from '@ra2remake/engine/apps/mods.js'
 import type { Catalog, Plan } from '@ra2remake/engine/apps/mods.js'
@@ -9,6 +13,29 @@ import { modeList, supported, bans } from './modes.js'
 import { prepare, mapDefenses } from './placement.js'
 import type { Settings } from './placement.js'
 import type { Battlefield, MapRule } from './field.js'
+
+// Recover the northern edge of LocalSize from the original, unedited
+// playfield. A raised bridge was applied after clipping the terrain, so
+// use the underlying ground elevation. This also works on cached maps.
+export function flightEdge(field: Battlefield, width: number, height: number) {
+  const { tiles, levels } = field
+  if (tiles.length !== width + height + 1 || tiles.some((row) => row.length !== tiles.length)) return
+  let left = Infinity,
+    right = -Infinity,
+    top = Infinity
+  for (const [y, row] of tiles.entries())
+    for (let x = 0; x < row.length; x++) {
+      if (row[x] === 'x') continue
+      const col = Math.floor((x - y + width - 1) / 2)
+      const elevation =
+        Number.parseInt(field.underDeck?.[y * tiles.length + x]?.[1] ?? levels[y]?.[x] ?? '0', 32) || 0
+      left = Math.min(left, col)
+      right = Math.max(right, col)
+      top = Math.min(top, Math.floor((x + y - width - 1 - elevation) / 2))
+    }
+  if (right < left) return
+  return { x: left + Math.ceil(top / 2), y: width - left + Math.floor(top / 2), length: right - left + 1 }
+}
 
 export interface Recipe {
   field: Omit<Battlefield, 'variants'> & { variants: [string, Record<string, string>][] }
@@ -36,7 +63,10 @@ function editor(tables: Tables, patches: Patch[]) {
 }
 function effects(value: Fields, original: Fields) {
   const data = { ...value }
-  for (const token of ['hospital', 'workshop']) {
+  // Runway capacity comes from physical pads. Passengers on a transport
+  // or reactor is independent of that layout.
+  if (Array.isArray(original.pads) && original.pads.length) delete data.occupants
+  for (const token of ['hospital', 'workshop', 'discount', 'cloner']) {
     if (!Object.hasOwn(data, token)) continue
     const provides = new Set((data.provides ?? original.provides ?? []) as string[])
     if (data[token]) provides.add(token)
@@ -46,13 +76,82 @@ function effects(value: Fields, original: Fields) {
   }
   return data
 }
+function unitChanges(value: Fields, original: Fields) {
+  const data = { ...value }
+  for (const [key, field] of [
+    ['stageOverrides', 'thresholds'],
+    ['eliteStageOverrides', 'eliteThresholds'],
+  ] as const) {
+    const overrides = data[key]
+    if (!record(overrides)) continue
+    delete data[key]
+    const old = original[field]
+    if (data.weapons !== undefined || !Array.isArray(old) || !old.length) continue
+    const levels = old.map((n, i) => overrides[i + 1] ?? n)
+    if (
+      levels.every(
+        (n, i) =>
+          typeof n === 'number' &&
+          Number.isSafeInteger(n) &&
+          n > 0 &&
+          n <= 1000000 &&
+          (i === 0 || n > Number(levels[i - 1])),
+      )
+    )
+      data[field] = levels
+  }
+  for (const key of [
+    'bio',
+    'unit-absorb',
+    'grinder',
+    'cloner',
+    'spyable',
+    'radar',
+    'c4-proof',
+    'bombable',
+    'unselectable',
+    'drainable',
+    'resource-destination',
+    'detect-disguise',
+    'default-area-guard',
+    'hold-position',
+    'opportunity',
+    'deploy-to-land',
+    'sensors',
+    'stealth',
+    'sensor-array',
+    'rubble',
+    'crate-beneath',
+    'money-crate',
+    'carries-crate',
+    'train',
+  ]) {
+    if (!Object.hasOwn(data, key)) continue
+    const tags = new Set((data.tags ?? original.tags ?? []) as string[])
+    if (key === 'stealth' && tags.has('submerged')) {
+      if (data[key] === true) tags.add('dive')
+      else tags.delete('dive')
+    }
+    if (data[key] === true) tags.add(key)
+    else tags.delete(key)
+    data.tags = [...tags]
+    delete data[key]
+  }
+  return data
+}
 function applyMap(field: Battlefield, tables: Tables, packs: Pack[], edits: MapRule[], patches: Patch[]) {
   const patch = editor(tables, patches),
     ids = new Set(packs.filter((p) => !p.viewOnly).map((p) => p.id))
   const instances = new Map<string, MapRule[]>(),
     match: Fields = {}
   const active = edits.filter(
-    (e) => (!e.when || ids.has(e.when)) && (!e.id || Object.hasOwn(tables[e.table] ?? {}, e.id)),
+    (e) =>
+      (!e.when || ids.has(e.when)) &&
+      (!e.id ||
+        e.table === 'warheads' ||
+        e.table === 'projectiles' ||
+        e.table === 'rotation' ||
+        Object.hasOwn(tables[e.table] ?? {}, e.id)),
   )
   const known = new Set([
     ...Object.keys(tables.products!),
@@ -119,6 +218,47 @@ function applyMap(field: Battlefield, tables: Tables, packs: Pack[], edits: MapR
       instances.set(instance, rows)
       continue
     }
+    if (table === 'projectiles' || table === 'rotation') {
+      if (!id) continue
+      if (table === 'rotation') {
+        const product = tables.products?.[id]
+        const rate = integer(value.turnRate, 'turnRate', 1, 256)
+        if (record(product)) {
+          const key = product.fixedWing
+            ? 'flightTurnRate'
+            : product.turretRate !== undefined
+              ? 'turretRate'
+              : product.turnRate !== undefined || product.group === 'naval'
+                ? 'turnRate'
+                : undefined
+          if (key) patch('products', id, { [key]: Math.min(key === 'turnRate' ? 128 : 127, rate) })
+        }
+      }
+      for (const [key, weapon] of Object.entries(tables.weapons!)) {
+        if (!record(weapon) || weapon.projectile !== id || !record(weapon.guidance)) continue
+        const guidance = { ...weapon.guidance }
+        for (const field of ['courseLock', 'arm', 'acceleration', 'turnRate'])
+          if (value[field] !== undefined && (table !== 'rotation' || field === 'turnRate'))
+            guidance[field] = value[field]
+        patch('weapons', key, { guidance })
+      }
+      continue
+    }
+    if (table === 'warheads') {
+      if (!id) continue
+      for (const [key, weapon] of Object.entries(tables.weapons!)) {
+        if (!record(weapon) || weapon.warhead !== id) continue
+        const changes: Fields = {}
+        for (const attr of ['radius', 'proneDamage', 'edgePercent']) {
+          if (attr === 'radius' && weapon.mode === 'control') continue
+          if (value[attr] !== undefined) changes[attr] = value[attr]
+        }
+        if (record(value.verses) && record(weapon.verses))
+          changes.verses = { ...weapon.verses, ...value.verses }
+        if (Object.keys(changes).length) patch('weapons', key, changes)
+      }
+      continue
+    }
     if (table === 'match') {
       for (const [prop, v] of Object.entries(value)) {
         check(
@@ -127,6 +267,10 @@ function applyMap(field: Battlefield, tables: Tables, packs: Pack[], edits: MapR
             'tech',
             'crates',
             'crateRate',
+            'truckCrate',
+            'trainCrate',
+            'soloCrates',
+            'crateHouses',
             'explored',
             'fogOfWar',
             'multiEngineer',
@@ -148,7 +292,56 @@ function applyMap(field: Battlefield, tables: Tables, packs: Pack[], edits: MapR
       continue
     }
     if (!id || !table || !Object.hasOwn(tables[table] ?? {}, id)) continue
-    const changes = table === 'products' ? effects(value, tables.products![id] as Fields) : { ...value }
+    const original = tables[table]![id] as Fields
+    const changes =
+      table === 'products'
+        ? effects(value, original)
+        : table === 'units'
+          ? unitChanges(value, original)
+          : { ...value }
+    if (table === 'settings' && id === 'strategy' && record(changes.powerups)) {
+      const odds = changes.powerups
+      const base = Array.isArray(original.crateWeights) ? original.crateWeights : []
+      changes.crateWeights = powerups.map((key, i) => odds[key] ?? base[i] ?? 0)
+      delete changes.powerups
+    }
+    const timing = (tables.settings?.strategy as Fields | undefined)?.timing
+    if (
+      table === 'weapons' &&
+      (original.arcing || original.rangeSpeed) &&
+      record(timing) &&
+      changes.speed === undefined &&
+      changes.range !== undefined
+    ) {
+      const leptons = Math.trunc(Number(changes.range) / 100)
+      changes.speed = 100 * ballisticSpeed(leptons, Number(timing.gravity))
+    }
+    if (edit.nativeSpeed !== undefined && changes.speed === undefined) {
+      if (table === 'units') {
+        const product = tables.products![id] as Fields
+        // Native maps can include vehicle keys on a fixed foundation.
+        // Only locomotors consume Speed. Jumpjets use JumpjetSpeed.
+        if (
+          !['structure', 'defense', 'civilian'].includes(String(product.group)) &&
+          (original.movement !== 'air' || product.group === 'aircraft')
+        )
+          changes.speed = Math.min(
+            25600,
+            travelSpeed(edit.nativeSpeed, Number(product.driveSteps ?? 256)),
+          )
+        // A spawned rocket's type sets the speed of both launcher ranks.
+        if (product.group === 'aircraft' && changes.speed)
+          for (const [key, gun] of Object.entries(tables.weapons!))
+            if (record(gun) && gun.missile === id) patch('weapons', key, { speed: changes.speed })
+      } else if (
+        table === 'weapons' &&
+        original.speed &&
+        !original.missile &&
+        !original.arcing &&
+        !original.rangeSpeed
+      )
+        changes.speed = travelSpeed(edit.nativeSpeed)
+    }
     resolveReferences(table, id, changes)
     patch(table, id, changes)
   }
@@ -166,7 +359,7 @@ function applyMap(field: Battlefield, tables: Tables, packs: Pack[], edits: MapR
     let u: Fields = { ...unit },
       p: Fields = { ...base }
     for (const e of edits) {
-      const incoming = e.table === 'units' ? { ...e.value } : effects(e.value, p)
+      const incoming = e.table === 'units' ? unitChanges(e.value, u) : effects(e.value, p)
       resolveReferences(e.table, key, incoming)
       if (e.table === 'units') u = { ...u, ...incoming }
       else p = { ...p, ...incoming }
@@ -252,6 +445,34 @@ export function buildWorld(
   const key = options.mode ?? allowed[0]
   check(key && allowed.includes(key), 'MODE_NOT_SUPPORTED')
   const mode = modes[key]!
+  const lobby = field.lobby ?? entry.lobby
+  if (lobby) {
+    const policy = { players: entry.players, lobby }
+    const count =
+      options.countries?.length ?? Math.min(seatLimit(policy), Math.max(2, lobby.minPlayers ?? 1))
+    const resolved = resolveSeats(
+      Array.from({ length: count }, (_, i) => {
+        const rule = lockedSeat(lobby.seats?.[(options.seatIds?.[i] ?? i + 1) - 1])
+        return {
+          country: options.countries?.[i] ?? (i % 2 ? 'russians' : 'americans'),
+          position: options.positions?.[i] ?? -1,
+          team: options.teams?.[i] ?? 0,
+          color: '?',
+          ...rule,
+        }
+      }),
+      policy,
+      {},
+      0,
+      options.seatIds,
+    )
+    options = {
+      ...options,
+      countries: resolved.map((s) => s.country),
+      teams: resolved.map((s) => s.team),
+      positions: resolved.map((s) => s.position),
+    }
+  }
   check((options.countries?.length ?? 2) <= entry.players, 'INVALID_PLAYERS')
   const modePatches: Patch[] = [],
     patch = editor(tables, modePatches)
@@ -298,6 +519,7 @@ export function buildWorld(
   field.structures = field.structures.filter(present)
   field.civilians = field.civilians.filter(present)
   const start = record(mode.row.start) ? mode.row.start : {}
+  const edge = flightEdge(field, entry.width, entry.height)
   const { map, warnings, cleared, stride } = prepare(
     field,
     tables,
@@ -310,7 +532,9 @@ export function buildWorld(
     },
     mode,
   )
+  if (edge) (map.match as Fields).flightEdge = edge
   Object.assign(map.match as Fields, local.match)
+  if (lobby?.disableBots) (map.match as Fields).disableBots = true
   const id = 'world:' + entry.hash.slice(0, 16)
   const aliases = { ...variants.aliases, ...local.aliases }
   const defs: Record<string, Fields> = { maps: { [id]: map } }

@@ -9,7 +9,7 @@ export function programs(owner: string, table?: Fields): BotType[] {
     check(record(raw), 'INVALID_CONTROLLER')
     const id = identifier(raw.id ?? key)
     check(
-      !['human', 'manual', 'bot'].includes(id) &&
+      !['human', 'manual', 'bot', 'open', 'closed'].includes(id) &&
         typeof raw.label === 'string' &&
         raw.label.trim() &&
         raw.label.length <= 80,
@@ -56,11 +56,17 @@ export function programs(owner: string, table?: Fields): BotType[] {
   })
 }
 
-export function activeBots(types: readonly BotType[], enabled: readonly string[], map?: Fields) {
+export function activeBots(
+  types: readonly BotType[],
+  enabled: readonly string[],
+  map?: Fields,
+  disableBots = false,
+) {
   const result = new Map<string, BotType>()
-  for (const owner of enabled)
-    for (const type of types)
-      if (type.owner === owner && (!result.has(type.id) || type.program)) result.set(type.id, type)
+  if (!disableBots)
+    for (const owner of enabled)
+      for (const type of types)
+        if (type.owner === owner && (!result.has(type.id) || type.program)) result.set(type.id, type)
   for (const type of programs('editor:map', map)) result.set(type.id, type)
   for (const type of result.values()) if (type.program?.enabled === false) result.delete(type.id)
   return [...result.values()].sort((a, b) => Number(b.preferred) - Number(a.preferred))
@@ -73,9 +79,10 @@ export function matchBots(
   enabled: readonly string[],
   saved?: readonly string[],
   map?: Fields,
+  disableBots = false,
 ) {
-  const active = activeBots(types, enabled, map)
-  if (saved)
+  const active = activeBots(types, enabled, map, disableBots)
+  if (saved && !disableBots)
     for (const type of types)
       if (type.owner === 'lab:bots' && saved.includes(type.id) && !active.some((t) => t.id === type.id))
         active.push(type)

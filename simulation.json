@@ -142,7 +142,7 @@
         "simple": {
           "control": "number",
           "min": 1,
-          "max": 12
+          "max": 11
         }
       },
       "decorations.frame": {
@@ -170,9 +170,9 @@
         "overload": []
       },
       "strategy": {
-        "movementPercent": 130,
-        "productionPercent": 140,
-        "harvestPercent": 169,
+        "movementPercent": 100,
+        "productionPercent": 100,
+        "harvestPercent": 100,
         "chronoTrigger": true,
         "chronoDistance": 48,
         "chronoThreshold": 0,
@@ -183,7 +183,7 @@
         "stormScatter": 5,
         "stormRadius": 5,
         "stormSeparation": 3,
-        "stormWindup": 72,
+        "stormWindup": 62,
         "radiationDelay": 16,
         "radiationStep": 90,
         "radiationScale": 1,
@@ -224,8 +224,20 @@
           0
         ],
         "crateMoney": 2000,
+        "soloCrateMoney": 5000,
+        "crateLimit": 255,
+        "crateMinimum": 1,
+        "missileRotVariation": 25,
+        "cloakDelay": 18,
+        "cloakingStages": 9,
+        "crateRadius": 76800,
+        "crateArmor": 150,
+        "crateFirepower": 200,
+        "crateSpeed": 120,
         "crateDelay": 2700,
+        "maxDamage": 10000,
         "crashPercent": 50,
+        "defaultDeathWeapon": "gun:defaultdeathweapon",
         "bridgeStrength": 1500,
         "shieldDuration": 750,
         "forceDuration": 500,
@@ -238,6 +250,8 @@
         "unitRepairStep": 8,
         "unitRepairDelay": 14,
         "unitRepairCost": 15,
+        "infantryRepairStep": 20,
+        "infantryRepairDelay": 1,
         "hospitalDelay": 15,
         "hospitalHeal": 1,
         "workshopDelay": 15,
@@ -255,13 +269,18 @@
         "prismSupport": 150,
         "prismDelay": 60,
         "prismMax": 8,
+        "prismDuration": 15,
         "multipleFactory": 80,
         "lowPowerMin": 50,
         "lowPowerMax": 80,
+        "shipSinkingWeight": 3000,
+        "conditionRed": 25,
+        "conditionYellow": 50,
         "refund": 50,
         "repairStep": 8,
         "repairDelay": 14,
         "repairRate": 15,
+        "crewEscape": 50,
         "veteranRatio": 3,
         "sellSurvivor": true,
         "veteranSpeed": 120,
@@ -272,18 +291,251 @@
         "industrialCost": 75,
         "drainDelay": 30,
         "drainAmount": 30,
+        "c4Delay": 27,
         "bombDelay": 450,
         "bombDamage": 400,
         "growth": 2200,
         "spread": 2200,
         "nukeDelay": 450,
-        "mineDelay": 194,
-        "loadDelay": 42,
-        "unloadDelay": 25,
+        "mineDelay": 33,
+        "capacity": 11,
+        "loadDelay": 19,
+        "unloadDelay": 16,
         "depositUnitsPerLoad": 1,
-        "airdropSpeedPercent": 130,
+        "airdropSpeedPercent": 100,
         "navalTurnRate": 5,
-        "chronoDelayPercent": 250
+        "chronoDelayPercent": 100,
+        "buildSpeed": 70,
+        "factoryStages": 54,
+        "timing": {
+          "tiberiumShortScan": 6,
+          "tiberiumLongScan": 48,
+          "slaveMiner": {
+            "shortScan": 8,
+            "longScan": 48,
+            "slaveScan": 14,
+            "scanCorrection": 3,
+            "kickFrameDelay": 150,
+            "managerRate": 10,
+            "transformDelay": 50
+          },
+          "mineChance": 3000,
+          "mineYield": 3,
+          "dockRequestDelay": 14,
+          "dockDelay": 26,
+          "chronoDockDelay": 15,
+          "departureDelay": 16,
+          "oreSpeed": {
+            "track": 70,
+            "wheel": 50
+          },
+          "flightLevel": 1500,
+          "paradropRadius": 1024,
+          "parachuteMaxFallRate": -3,
+          "guardRate": 27,
+          "areaGuardRate": 36,
+          "attackMissionRate": 14,
+          "moveMissionRate": 14,
+          "guardMissionRate": 27,
+          "guardAARate": 14,
+          "ballisticScatter": 256,
+          "driveThreshold": 6,
+          "diagonalSteps": 227,
+          "diagonalThreshold": -2,
+          "brakingDistance": 500,
+          "deceleration": 2,
+          "minimumThrottle": 300,
+          "gravity": 6,
+          "hover": {
+            "height": 120,
+            "bob": 40,
+            "damping": 40,
+            "acceleration": 18,
+            "brake": 27
+          }
+        },
+        "debris": {
+          "metallic": [
+            "dbris1lg",
+            "dbris2lg",
+            "dbris3lg",
+            "dbris4lg",
+            "dbris5lg",
+            "dbris6lg",
+            "dbris7lg",
+            "dbris8lg",
+            "dbris9lg",
+            "dbrs10lg",
+            "dbris1sm",
+            "dbris2sm",
+            "dbris3sm",
+            "dbris4sm",
+            "dbris5sm",
+            "dbris6sm",
+            "dbris7sm",
+            "dbris8sm",
+            "dbris9sm",
+            "dbrs10sm"
+          ],
+          "pieces": {
+            "dbris1lg": {
+              "speed": 25,
+              "lift": 25,
+              "weapon": "gun:debris-large",
+              "trail": "smokey2",
+              "spacing": 2,
+              "maxLift": 44
+            },
+            "dbris2lg": {
+              "speed": 25,
+              "lift": 25,
+              "weapon": "gun:debris-large",
+              "maxLift": 44
+            },
+            "dbris3lg": {
+              "speed": 25,
+              "lift": 25,
+              "weapon": "gun:debris-large",
+              "maxLift": 44
+            },
+            "dbris4lg": {
+              "speed": 25,
+              "lift": 25,
+              "weapon": "gun:debris-large",
+              "maxLift": 44
+            },
+            "dbris5lg": {
+              "speed": 25,
+              "lift": 25,
+              "weapon": "gun:debris-large",
+              "trail": "smokey2",
+              "spacing": 2,
+              "maxLift": 44
+            },
+            "dbris6lg": {
+              "speed": 25,
+              "lift": 25,
+              "weapon": "gun:debris-large",
+              "maxLift": 44
+            },
+            "dbris7lg": {
+              "speed": 25,
+              "lift": 25,
+              "weapon": "gun:debris-large",
+              "maxLift": 44
+            },
+            "dbris8lg": {
+              "speed": 25,
+              "lift": 25,
+              "weapon": "gun:debris-large",
+              "trail": "smokey2",
+              "spacing": 2,
+              "maxLift": 44
+            },
+            "dbris9lg": {
+              "speed": 25,
+              "lift": 25,
+              "weapon": "gun:debris-large",
+              "maxLift": 44
+            },
+            "dbrs10lg": {
+              "speed": 25,
+              "lift": 25,
+              "weapon": "gun:debris-large",
+              "maxLift": 44
+            },
+            "dbris1sm": {
+              "speed": 30,
+              "lift": 20,
+              "weapon": "gun:debris-small",
+              "maxLift": 34
+            },
+            "dbris2sm": {
+              "speed": 30,
+              "lift": 20,
+              "weapon": "gun:debris-small",
+              "maxLift": 34
+            },
+            "dbris3sm": {
+              "speed": 30,
+              "lift": 20,
+              "weapon": "gun:debris-small",
+              "maxLift": 34
+            },
+            "dbris4sm": {
+              "speed": 30,
+              "lift": 20,
+              "weapon": "gun:debris-small",
+              "maxLift": 34
+            },
+            "dbris5sm": {
+              "speed": 30,
+              "lift": 20,
+              "weapon": "gun:debris-small",
+              "maxLift": 34
+            },
+            "dbris6sm": {
+              "speed": 30,
+              "lift": 20,
+              "weapon": "gun:debris-small",
+              "maxLift": 34
+            },
+            "dbris7sm": {
+              "speed": 30,
+              "lift": 20,
+              "weapon": "gun:debris-small",
+              "maxLift": 34
+            },
+            "dbris8sm": {
+              "speed": 30,
+              "lift": 20,
+              "weapon": "gun:debris-small",
+              "maxLift": 34
+            },
+            "dbris9sm": {
+              "speed": 30,
+              "lift": 20,
+              "weapon": "gun:debris-small",
+              "maxLift": 34
+            },
+            "dbrs10sm": {
+              "speed": 30,
+              "lift": 20,
+              "weapon": "gun:debris-small",
+              "maxLift": 34
+            },
+            "dbri-wm1": {
+              "speed": 30,
+              "lift": 20,
+              "maxLift": 34
+            },
+            "dbri-wm2": {
+              "speed": 30,
+              "lift": 20,
+              "maxLift": 34
+            },
+            "dbri-wm3": {
+              "speed": 30,
+              "lift": 20,
+              "maxLift": 34
+            },
+            "dbri-wm4": {
+              "speed": 15,
+              "lift": 40,
+              "maxLift": 74
+            },
+            "dbri-wm5": {
+              "speed": 5,
+              "lift": 30,
+              "maxLift": 54
+            },
+            "dbri-wm6": {
+              "speed": 10,
+              "lift": 40,
+              "maxLift": 74
+            }
+          }
+        }
       }
     },
     "terrain": {

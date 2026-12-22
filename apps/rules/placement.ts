@@ -15,6 +15,7 @@ export interface Settings {
   expansion?: boolean
   expandedRules?: boolean
   countries?: string[]
+  seatIds?: number[]
   positions?: number[]
   teams?: number[]
   credits?: number
@@ -31,6 +32,8 @@ export interface Settings {
   rush?: boolean
   oil?: boolean
   crates?: boolean
+  cratePlayers?: number
+  computerPlayers?: number[]
 }
 const table = (t: Fields | undefined, id: string): Fields =>
   t && Object.hasOwn(t, id) ? (t[id] as Fields) : {}
@@ -120,6 +123,13 @@ export function prepare(
     const d = table(products, type)
     return { width: Number(d.width ?? 1), height: Number(d.height ?? 1) }
   }
+  // Initial Change House actions apply to all tagged actors. An explicit
+  // editor assignment takes precedence and follows shuffled start slots.
+  function ownerAt(initialSlot?: number, tag?: string, ignoreGrant?: boolean) {
+    const slot =
+      initialSlot ?? (ignoreGrant || tag === undefined ? undefined : field.grants['tag-' + tag])
+    return slot === undefined ? 0 : active.findIndex((_, i) => (options.positions?.[i] ?? i) === slot) + 1
+  }
   let missing = 0,
     border = 0,
     overlaps = 0
@@ -145,11 +155,8 @@ export function prepare(
       overlaps++
       continue
     }
-    const slot =
-      initialSlot ?? (ignoreGrant || tag === undefined ? undefined : field.grants['tag-' + tag])
-    const owner =
-      slot === undefined ? 0 : active.findIndex((_, i) => (options.positions?.[i] ?? i) === slot) + 1
-    spawns.push({ x, y, type, owner, health: hp, ...(neutral ? { neutral } : {}) })
+    const owner = ownerAt(initialSlot, tag, ignoreGrant)
+    spawns.push({ x, y, type, owner, health: hp, mission: 'Guard', ...(neutral ? { neutral } : {}) })
     // Native maps place decorative trees inside foundations. A building owns the cell.
     for (const p of cells) {
       blocked.add(key(p))
@@ -172,7 +179,7 @@ export function prepare(
       (table(tables.sides, id).countries as string[]).includes(country),
     )
     check(side, 'INVALID_COUNTRY ' + country)
-    teams[owner] = integer(assignment[index] ?? 0, 'team', 0, 16)
+    teams[owner] = integer(assignment[index] ?? 0, 'team', 0, 8)
     countries[owner] = country
     factions[owner] = side
     players.push(owner)
@@ -280,17 +287,31 @@ export function prepare(
       )
       if (!p) break
       blocked.add(key(p))
-      spawns.push({ ...p, type, owner })
+      spawns.push({ ...p, type, owner, mission: 'Guard' })
     }
   }
   let skipped = 0
-  const neutralInfantry = new Map<number, number>()
-  for (const { x, y, type, hp, neutral, slot } of field.civilians) {
+  const infantry = new Map<number, { owner: number; count: number }>()
+  for (const {
+    x,
+    y,
+    type,
+    hp,
+    neutral,
+    slot,
+    tag,
+    ignoreGrant,
+    direction,
+    veterancy,
+    mission,
+    subcell,
+  } of field.civilians) {
     const pos = { x, y },
       t = at(pos),
       movement = table(tables.units, type).movement,
       foot = table(products, type).group === 'infantry' && movement !== 'air',
-      count = neutralInfantry.get(key(pos)) ?? 0
+      owner = ownerAt(slot, tag, ignoreGrant),
+      group = infantry.get(key(pos))
     if (!t || !movement) {
       skipped++
       continue
@@ -299,7 +320,10 @@ export function prepare(
     // Move to the closest free legal cell, without crossing large gaps.
     const valid = (p: Point) =>
       at(p) && table(tables.terrain, at(p)!)[String(movement)] && !pad.has(key(p)) && !blocked.has(key(p))
-    if (!valid(pos) && !(foot && count > 0 && count < 3 && table(tables.terrain, t)[String(movement)])) {
+    if (
+      !valid(pos) &&
+      !(foot && group?.owner === owner && group.count < 3 && table(tables.terrain, t)[String(movement)])
+    ) {
       const near = [...nearby(pos, 6)].find(valid)
       if (!near) {
         skipped++
@@ -307,10 +331,18 @@ export function prepare(
       }
       Object.assign(pos, near)
     }
-    if (foot) neutralInfantry.set(key(pos), (neutralInfantry.get(key(pos)) ?? 0) + 1)
-    const owner =
-      slot === undefined ? 0 : active.findIndex((_, i) => (options.positions?.[i] ?? i) === slot) + 1
-    spawns.push({ ...pos, type, owner, health: hp, ...(neutral ? { neutral } : {}) })
+    if (foot) infantry.set(key(pos), { owner, count: (infantry.get(key(pos))?.count ?? 0) + 1 })
+    spawns.push({
+      ...pos,
+      type,
+      owner,
+      health: hp,
+      ...(neutral ? { neutral } : {}),
+      ...(foot && subcell ? { subcell } : {}),
+      ...(mission ? { mission } : {}),
+      ...(direction !== undefined ? { direction } : {}),
+      ...(veterancy ? { veterancy } : {}),
+    })
     blocked.add(key(pos))
   }
   if (skipped) warnings.push('SKIPPED_CIVILIAN ' + skipped)
@@ -321,11 +353,16 @@ export function prepare(
     ...field.diplomacy,
     obstacles,
     crates: !!mode?.crateRate || (options.crates ?? false),
+    ...(options.computerPlayers?.length ? { computerPlayers: options.computerPlayers } : {}),
+    ...(options.cratePlayers !== undefined
+      ? { cratePlayers: Math.min(players.length, options.cratePlayers) }
+      : {}),
     ...(!!mode?.crateRate ? { crateRate: mode.crateRate } : {}),
     ...(options.solidBridges ? { solidBridges: true } : {}),
     ...(options.allyBase === false ? { allyBase: false } : {}),
     ...(options.multiEngineer ? { multiEngineer: true } : {}),
     bridges,
+    ...(field.brokenBridges?.length ? { brokenBridges: field.brokenBridges } : {}),
     ...(field.underDeck ? { underDeck: field.underDeck } : {}),
     ...(field.bridgeScale ? { bridgeScale: field.bridgeScale } : {}),
     tech: Math.min(mode?.tech ?? 10, options.tech ?? 10),
@@ -344,7 +381,13 @@ export function prepare(
     starts,
     levels,
     mines: options.oil ? [] : field.mines.map((p) => ({ ...p })),
-    fields: options.oil ? [] : field.fields.filter((p) => !blocked.has(key(p))).map((f) => ({ ...f })),
+    // Map packages and the editor store a one-based overlay frame. Frame
+    // zero has no collectible ore. Engine scenarios carry actual bale counts.
+    fields: options.oil
+      ? []
+      : field.fields
+          .filter((p) => p.amount > 1 && !blocked.has(key(p)))
+          .map((f) => ({ ...f, amount: f.amount - 1 })),
     grow: !options.oil && field.grow,
   }
   // Do not allow a map script to introduce a production unit as an arbitrary neutral team.
