@@ -156,6 +156,16 @@ export function prepare(
       continue
     }
     const owner = ownerAt(initialSlot, tag, ignoreGrant)
+    if (
+      !owner &&
+      !tag &&
+      cells.length === 1 &&
+      (table(tables.units, type).tags as string[] | undefined)?.includes('light-wall')
+    ) {
+      blocked.add(key({ x, y }))
+      obstacles[key({ x, y })] = type
+      continue
+    }
     spawns.push({ x, y, type, owner, health: hp, mission: 'Guard', ...(neutral ? { neutral } : {}) })
     // Native maps place decorative trees inside foundations. A building owns the cell.
     for (const p of cells) {
