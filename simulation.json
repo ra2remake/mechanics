@@ -336,6 +336,7 @@
           "areaGuardRate": 36,
           "attackMissionRate": 14,
           "moveMissionRate": 14,
+          "unloadMissionRate": 14,
           "guardMissionRate": 27,
           "guardAARate": 14,
           "ballisticScatter": 256,
