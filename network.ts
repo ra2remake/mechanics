@@ -1,5 +1,5 @@
 import { defaultColors } from '@ra2remake/engine/apps/bridge.js'
-import { resolveSeats } from '@ra2remake/engine/apps/lobby.js'
+import { allowedController, resolveSeats } from '@ra2remake/engine/apps/lobby.js'
 import { compose } from '@ra2remake/engine/packages/content/index.js'
 import { assemble } from '@ra2remake/engine/apps/mods.js'
 import type { NetworkMod } from '@ra2remake/engine/apps/network.js'
@@ -42,6 +42,11 @@ export const network: NetworkMod = {
       params.set(key, value)
     }
     const { enabled, colors, slots } = setup
+    check(!entry.lobby?.requires?.some((id) => !enabled.includes(id)), 'MAP_PROVIDER_DISABLED')
+    check(
+      slots.every((id, i) => allowedController(entry.lobby, setup.seatIds?.[i] ?? i + 1, id)),
+      'MAP_SEAT_LOCKED',
+    )
     const launch = describe(entry, enabled, params, colors)
     check(Object.keys(launch.options).length === Object.keys(raw).length, 'UNKNOWN_SETTING')
     // Only the room can assign computer seats. A client setting must not

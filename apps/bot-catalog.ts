@@ -15,7 +15,17 @@ export function programs(owner: string, table?: Fields): BotType[] {
         raw.label.length <= 80,
       'INVALID_CONTROLLER ' + id,
     )
-    check(['hold', 'attack', 'defend', 'scout'].includes(String(raw.mode ?? 'attack')), 'INVALID_TACTIC')
+    check(
+      ['hold', 'attack', 'defend', 'scout', 'lanes'].includes(String(raw.mode ?? 'attack')),
+      'INVALID_TACTIC',
+    )
+    if (raw.mode === 'lanes') {
+      if (raw.engineer !== undefined) identifier(raw.engineer)
+      if (raw.rotation !== undefined) {
+        check(Array.isArray(raw.rotation) && raw.rotation.length <= 64, 'INVALID_BOT_ROTATION')
+        for (const type of raw.rotation) identifier(type)
+      }
+    }
     for (const key of ['preferred', 'enabled', 'produce'])
       check(raw[key] === undefined || typeof raw[key] === 'boolean', 'INVALID_BOT_FLAG ' + key)
     const rules = raw.rules ?? []

@@ -1,4 +1,4 @@
-import { check, integer } from '@ra2remake/engine/packages/contracts/data.js'
+import { check, integer, record } from '@ra2remake/engine/packages/contracts/data.js'
 import type { Fields } from '@ra2remake/engine/packages/contracts/data.js'
 import type { Point } from '@ra2remake/engine/modules/tactics/api.js'
 import { ring, footprint } from '@ra2remake/engine/modules/tactics/foundation.js'
@@ -156,6 +156,8 @@ export function prepare(
       continue
     }
     const owner = ownerAt(initialSlot, tag, ignoreGrant)
+    // Empty command posts belong to absent seats, not the neutral house.
+    if (field.front && initialSlot !== undefined && !owner) continue
     if (
       !owner &&
       !tag &&
@@ -196,6 +198,10 @@ export function prepare(
     const offset = options.positions?.[index] ?? index
     check(Number.isInteger(offset) && offset >= 0 && offset < field.starts.length, 'INVALID_START')
     const start = field.starts[offset]!
+    if (field.front) {
+      starts.push(start)
+      continue
+    }
     const bases = mode?.bases.length
       ? [...mode.bases].sort((a, b) => Number(b === side) - Number(a === side))
       : [side]
@@ -399,6 +405,18 @@ export function prepare(
           .filter((p) => p.amount > 1 && !blocked.has(key(p)))
           .map((f) => ({ ...f, amount: f.amount - 1 })),
     grow: !options.oil && field.grow,
+  }
+  if (field.front) {
+    const bases = field.front.bases
+    check(Array.isArray(bases), 'INVALID_FRONT_BASES')
+    match.front = {
+      ...field.front,
+      bases: bases.map((row) => {
+        check(record(row), 'INVALID_FRONT_BASE')
+        const slot = integer(row.position, 'position', 1, field.starts.length) - 1
+        return { owner: ownerAt(slot), routes: row.routes!, mirrored: row.mirrored ?? false }
+      }),
+    }
   }
   // Do not allow a map script to introduce a production unit as an arbitrary neutral team.
   const triggers = Object.fromEntries(

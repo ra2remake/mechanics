@@ -1,10 +1,12 @@
 import type { BotPlugin } from '@ra2remake/engine/apps/local-match.js'
 import type { Fields } from '@ra2remake/engine/packages/contracts/data.js'
 import { Showcase } from '../bots.js'
+import { laneOrders } from './lane-orders.js'
 export { programs } from './bot-catalog.js'
 
 export const createProgram = (program: Fields, ...[, seat, map]: Parameters<BotPlugin['createBot']>) => {
   const cadence = Number(program.cadence ?? 30)
+  if (program.mode === 'lanes') return laneOrders(program, seat, map, cadence)
   const producer = new Showcase(seat, map, cadence, program.targets as Record<string, number> | undefined)
   const orders = (program.orders ?? {}) as Fields
   const rules = (program.rules ?? []) as Fields[]

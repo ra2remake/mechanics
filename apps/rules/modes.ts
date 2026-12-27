@@ -49,7 +49,10 @@ export function modeList(raw: Fields = {}, presentation: Fields = {}) {
 }
 export function supported(entry: Entry, modes: Record<string, Mode>) {
   const tags = [...modesOf(entry), ...(entry.modeTags ?? [])]
-  const ids = Object.values(modes).filter((m) => m.maps.some((t) => tags.includes(t)))
+  const ids = Object.values(modes).filter(
+    (m) =>
+      m.maps.some((t) => tags.includes(t)) && (!entry.lobby?.fixedMode || m.id === entry.lobby.fixedMode),
+  )
   const original = modesOf(entry)
   return ids
     .sort(
