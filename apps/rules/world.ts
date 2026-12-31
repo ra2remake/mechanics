@@ -270,6 +270,7 @@ function applyMap(field: Battlefield, tables: Tables, packs: Pack[], edits: MapR
             'truckCrate',
             'trainCrate',
             'soloCrates',
+            'campaignSight',
             'crateHouses',
             'explored',
             'fogOfWar',
@@ -447,7 +448,7 @@ export function buildWorld(
   const mode = modes[key]!
   const lobby = field.lobby ?? entry.lobby
   if (lobby) {
-    const policy = { players: entry.players, lobby }
+    const policy = { ...entry, lobby, starts: field.starts }
     const count =
       options.countries?.length ?? Math.min(seatLimit(policy), Math.max(2, lobby.minPlayers ?? 1))
     const resolved = resolveSeats(

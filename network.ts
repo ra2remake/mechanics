@@ -96,7 +96,7 @@ export const network: NetworkMod = {
         position: requested.positions[i] ?? i,
         color: colors[i + 1]?.toLowerCase() ?? defaultColors[i + 1]!,
       })),
-      entry,
+      { ...entry, starts: (field as Recipe['field']).starts },
       countries,
       setup.seed,
       setup.seatIds,
